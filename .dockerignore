@@ -1,0 +1,14 @@
+node_modules
+dist
+build
+data
+*.db
+*.db-shm
+*.db-wal
+.git
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+security_spec.md

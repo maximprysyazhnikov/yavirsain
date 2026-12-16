@@ -1,0 +1,324 @@
+{
+  "entities": {
+    "Order": {
+      "title": "Order",
+      "description": "Customer furniture order with delivery and payment details (PII restricted to owner/admin).",
+      "type": "object",
+      "properties": {
+        "orderNumber": {
+          "type": "string",
+          "pattern": "^YV-[0-9]{4,8}$",
+          "minLength": 7,
+          "maxLength": 12
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 32
+        },
+        "city": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["cod", "iban", "prepay"]
+        },
+        "subtotal": {
+          "type": "number"
+        },
+        "deliveryFee": {
+          "type": "number"
+        },
+        "total": {
+          "type": "number"
+        },
+        "itemCount": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "in_production", "ready", "shipped", "completed", "cancelled"]
+        },
+        "customerUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "workshopNote": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "orderNumber",
+        "customerName",
+        "phone",
+        "city",
+        "address",
+        "paymentMethod",
+        "subtotal",
+        "deliveryFee",
+        "total",
+        "itemCount",
+        "status",
+        "customerUid",
+        "workshopNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OrderItem": {
+      "title": "OrderItem",
+      "description": "Line item belonging to a furniture order.",
+      "type": "object",
+      "properties": {
+        "productId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "productName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "finishId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "finishName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "unitPrice": {
+          "type": "number"
+        },
+        "quantity": {
+          "type": "number"
+        },
+        "lineTotal": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "productId",
+        "productName",
+        "finishId",
+        "finishName",
+        "unitPrice",
+        "quantity",
+        "lineTotal"
+      ]
+    },
+    "OrderStatus": {
+      "title": "OrderStatus",
+      "description": "PII-free public order tracking status keyed by orderNumber.",
+      "type": "object",
+      "properties": {
+        "orderNumber": {
+          "type": "string",
+          "pattern": "^YV-[0-9]{4,8}$",
+          "minLength": 7,
+          "maxLength": 12
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "in_production", "ready", "shipped", "completed", "cancelled"]
+        },
+        "itemCount": {
+          "type": "number"
+        },
+        "total": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["orderNumber", "status", "itemCount", "total", "createdAt", "updatedAt"]
+    },
+    "CustomOrder": {
+      "title": "CustomOrder",
+      "description": "Custom bespoke furniture commission request.",
+      "type": "object",
+      "properties": {
+        "ticketNumber": {
+          "type": "string",
+          "pattern": "^PRJ-[0-9]{3,8}$",
+          "minLength": 7,
+          "maxLength": 12
+        },
+        "furnitureType": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "woodSpecies": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "widthCm": {
+          "type": "number"
+        },
+        "depthCm": {
+          "type": "number"
+        },
+        "heightCm": {
+          "type": "number"
+        },
+        "estimateMin": {
+          "type": "number"
+        },
+        "estimateMax": {
+          "type": "number"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "contactName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "contactPhone": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 64
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "quoted", "in_production", "completed", "cancelled"]
+        },
+        "customerUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "workshopNote": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ticketNumber",
+        "furnitureType",
+        "woodSpecies",
+        "widthCm",
+        "depthCm",
+        "heightCm",
+        "estimateMin",
+        "estimateMax",
+        "notes",
+        "contactName",
+        "contactPhone",
+        "status",
+        "customerUid",
+        "workshopNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProductOverride": {
+      "title": "ProductOverride",
+      "description": "Workshop admin stock and pricing state for catalog items.",
+      "type": "object",
+      "properties": {
+        "inStock": {
+          "type": "boolean"
+        },
+        "basePrice": {
+          "type": "number"
+        },
+        "leadTime": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["inStock", "basePrice", "leadTime", "updatedAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized workshop staff member.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "manager"]
+        }
+      },
+      "required": ["email", "role"]
+    }
+  },
+  "firestore": {
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer orders containing delivery PII (accessible only by order owner or workshop admin)."
+    },
+    "/orders/{orderId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/OrderItem" },
+      "description": "Line items for a specific furniture order."
+    },
+    "/orderStatuses/{orderNumber}": {
+      "schema": { "$ref": "#/entities/OrderStatus" },
+      "description": "PII-free order tracking records queried individually by orderNumber."
+    },
+    "/customOrders/{requestId}": {
+      "schema": { "$ref": "#/entities/CustomOrder" },
+      "description": "Bespoke commission requests with dimensions and contact info."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/ProductOverride" },
+      "description": "Live stock availability and pricing overrides managed by the workshop admin."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Workshop admin allowlist documents."
+    }
+  }
+}

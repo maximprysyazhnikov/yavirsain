@@ -1,0 +1,6 @@
+{
+  "name": "Явір — Меблі ручної роботи",
+  "description": "Майстерня авторських меблів з масиву дуба, горіха, ясена та черешні. Столи, крісла, комоди та індивідуальні проєкти ручної роботи.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

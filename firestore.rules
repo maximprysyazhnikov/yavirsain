@@ -1,0 +1,250 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email == 'maxisky2595@gmail.com' && request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Validation Helpers
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'orderNumber', 'customerName', 'phone', 'city', 'address',
+          'paymentMethod', 'subtotal', 'deliveryFee', 'total',
+          'itemCount', 'status', 'customerUid', 'workshopNote', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'orderNumber', 'customerName', 'phone', 'city', 'address',
+          'paymentMethod', 'subtotal', 'deliveryFee', 'total',
+          'itemCount', 'status', 'customerUid', 'workshopNote', 'createdAt', 'updatedAt'
+        ]) &&
+        data.orderNumber is string && data.orderNumber.size() >= 7 && data.orderNumber.size() <= 12 &&
+        data.orderNumber.matches('^YV-[0-9]{4,8}$') &&
+        data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 120 &&
+        data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 32 &&
+        data.city is string && data.city.size() >= 2 && data.city.size() <= 100 &&
+        data.address is string && data.address.size() <= 200 &&
+        data.paymentMethod in ['cod', 'iban', 'prepay'] &&
+        data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 10000000 &&
+        data.deliveryFee is number && data.deliveryFee >= 0 && data.deliveryFee <= 100000 &&
+        data.total is number && data.total > 0 && data.total <= 10100000 &&
+        data.itemCount is number && data.itemCount >= 1 && data.itemCount <= 100 &&
+        data.status in ['new', 'in_production', 'ready', 'shipped', 'completed', 'cancelled'] &&
+        data.workshopNote is string && data.workshopNote.size() <= 500 &&
+        (data.customerUid == null || (data.customerUid is string && data.customerUid.size() <= 128)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOrderItem(data) {
+      return data.keys().hasAll([
+          'productId', 'productName', 'finishId', 'finishName', 'unitPrice', 'quantity', 'lineTotal'
+        ]) &&
+        data.keys().hasOnly([
+          'productId', 'productName', 'finishId', 'finishName', 'unitPrice', 'quantity', 'lineTotal'
+        ]) &&
+        data.productId is string && data.productId.size() >= 2 && data.productId.size() <= 64 &&
+        data.productId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.productName is string && data.productName.size() >= 2 && data.productName.size() <= 140 &&
+        data.finishId is string && data.finishId.size() >= 2 && data.finishId.size() <= 64 &&
+        data.finishId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.finishName is string && data.finishName.size() >= 2 && data.finishName.size() <= 120 &&
+        data.unitPrice is number && data.unitPrice > 0 && data.unitPrice <= 5000000 &&
+        data.quantity is number && data.quantity >= 1 && data.quantity <= 50 &&
+        data.lineTotal is number && data.lineTotal > 0 && data.lineTotal <= 10000000;
+    }
+
+    function isValidOrderStatus(data) {
+      return data.keys().hasAll(['orderNumber', 'status', 'itemCount', 'total', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['orderNumber', 'status', 'itemCount', 'total', 'createdAt', 'updatedAt']) &&
+        data.orderNumber is string && data.orderNumber.size() >= 7 && data.orderNumber.size() <= 12 &&
+        data.orderNumber.matches('^YV-[0-9]{4,8}$') &&
+        data.status in ['new', 'in_production', 'ready', 'shipped', 'completed', 'cancelled'] &&
+        data.itemCount is number && data.itemCount >= 1 && data.itemCount <= 100 &&
+        data.total is number && data.total > 0 && data.total <= 10100000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCustomOrder(data) {
+      return data.keys().hasAll([
+          'ticketNumber', 'furnitureType', 'woodSpecies', 'widthCm', 'depthCm', 'heightCm',
+          'estimateMin', 'estimateMax', 'notes', 'contactName', 'contactPhone',
+          'status', 'customerUid', 'workshopNote', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ticketNumber', 'furnitureType', 'woodSpecies', 'widthCm', 'depthCm', 'heightCm',
+          'estimateMin', 'estimateMax', 'notes', 'contactName', 'contactPhone',
+          'status', 'customerUid', 'workshopNote', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ticketNumber is string && data.ticketNumber.size() >= 7 && data.ticketNumber.size() <= 12 &&
+        data.ticketNumber.matches('^PRJ-[0-9]{3,8}$') &&
+        data.furnitureType is string && data.furnitureType.size() >= 2 && data.furnitureType.size() <= 100 &&
+        data.woodSpecies is string && data.woodSpecies.size() >= 2 && data.woodSpecies.size() <= 100 &&
+        data.widthCm is number && data.widthCm >= 20 && data.widthCm <= 600 &&
+        data.depthCm is number && data.depthCm >= 20 && data.depthCm <= 300 &&
+        data.heightCm is number && data.heightCm >= 20 && data.heightCm <= 350 &&
+        data.estimateMin is number && data.estimateMin > 0 && data.estimateMin <= 10000000 &&
+        data.estimateMax is number && data.estimateMax >= data.estimateMin && data.estimateMax <= 10000000 &&
+        data.notes is string && data.notes.size() <= 1000 &&
+        data.contactName is string && data.contactName.size() >= 2 && data.contactName.size() <= 120 &&
+        data.contactPhone is string && data.contactPhone.size() >= 5 && data.contactPhone.size() <= 64 &&
+        data.status in ['new', 'quoted', 'in_production', 'completed', 'cancelled'] &&
+        data.workshopNote is string && data.workshopNote.size() <= 500 &&
+        (data.customerUid == null || (data.customerUid is string && data.customerUid.size() <= 128)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidProductOverride(data) {
+      return data.keys().hasAll(['inStock', 'basePrice', 'leadTime', 'updatedAt']) &&
+        data.keys().hasOnly(['inStock', 'basePrice', 'leadTime', 'updatedAt']) &&
+        data.inStock is bool &&
+        data.basePrice is number && data.basePrice >= 1000 && data.basePrice <= 5000000 &&
+        data.leadTime is string && data.leadTime.size() >= 2 && data.leadTime.size() <= 120 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'role']) &&
+        data.keys().hasOnly(['email', 'role']) &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 160 &&
+        data.role in ['owner', 'manager'];
+    }
+
+    // Startup connection check document
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+      allow list, write: if false;
+    }
+
+    // Orders (PII-isolated: readable/listable only by order owner or workshop admin)
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && (
+        isAdmin() || (isSignedIn() && existing().customerUid == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isSignedIn() && existing().customerUid == request.auth.uid);
+      allow create: if isValidId(orderId) &&
+        isValidOrder(incoming()) &&
+        incoming().status == 'new' &&
+        incoming().workshopNote == '' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (incoming().customerUid == null || (isSignedIn() && incoming().customerUid == request.auth.uid)) &&
+        existsAfter(/databases/$(database)/documents/orderStatuses/$(incoming().orderNumber));
+      allow update: if isAdmin() &&
+        isValidId(orderId) &&
+        isValidOrder(incoming()) &&
+        incoming().orderNumber == existing().orderNumber &&
+        incoming().customerUid == existing().customerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt', 'workshopNote']);
+      allow delete: if isAdmin() && isValidId(orderId);
+
+      // Order Items Subcollection (Master Gate + Atomic Creation with new parent order)
+      match /items/{itemId} {
+        allow get, list: if isAdmin() || (
+          isSignedIn() &&
+          get(/databases/$(database)/documents/orders/$(orderId)).data.customerUid == request.auth.uid
+        );
+        allow create: if isValidId(orderId) &&
+          isValidId(itemId) &&
+          isValidOrderItem(incoming()) &&
+          !exists(/databases/$(database)/documents/orders/$(orderId)) &&
+          existsAfter(/databases/$(database)/documents/orders/$(orderId));
+        allow update, delete: if isAdmin() && isValidId(orderId) && isValidId(itemId);
+      }
+    }
+
+    // Public PII-free order status lookup (single-doc get only; no list scraping)
+    match /orderStatuses/{orderNumber} {
+      allow get: if isValidId(orderNumber);
+      allow list: if false;
+      allow create: if isValidId(orderNumber) &&
+        isValidOrderStatus(incoming()) &&
+        incoming().orderNumber == orderNumber &&
+        incoming().status == 'new' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(orderNumber) &&
+        isValidOrderStatus(incoming()) &&
+        incoming().orderNumber == existing().orderNumber &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(orderNumber);
+    }
+
+    // Custom Bespoke Furniture Requests (PII isolated to owner/admin)
+    match /customOrders/{requestId} {
+      allow get: if isValidId(requestId) && (
+        isAdmin() || (isSignedIn() && existing().customerUid == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isSignedIn() && existing().customerUid == request.auth.uid);
+      allow create: if isValidId(requestId) &&
+        isValidCustomOrder(incoming()) &&
+        incoming().status == 'new' &&
+        incoming().workshopNote == '' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (incoming().customerUid == null || (isSignedIn() && incoming().customerUid == request.auth.uid));
+      allow update: if isAdmin() &&
+        isValidId(requestId) &&
+        isValidCustomOrder(incoming()) &&
+        incoming().ticketNumber == existing().ticketNumber &&
+        incoming().customerUid == existing().customerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt', 'workshopNote']);
+      allow delete: if isAdmin() && isValidId(requestId);
+    }
+
+    // Public Catalog Stock & Price Overrides
+    match /products/{productId} {
+      allow get, list: if true;
+      allow create, update: if isAdmin() &&
+        isValidId(productId) &&
+        isValidProductOverride(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+
+    // Admin Users Allowlist
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(uid) && isValidAdminUser(incoming());
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+  }
+}
