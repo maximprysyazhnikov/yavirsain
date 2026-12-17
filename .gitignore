@@ -1,8 +1,8 @@
-node_modules/
-build/
-dist/
-coverage/
-data/
+/node_modules/
+/build/
+/dist/
+/coverage/
+/data/
 *.db
 *.db-shm
 *.db-wal
@@ -10,3 +10,4 @@ data/
 *.log
 .env*
 !.env.example
+
