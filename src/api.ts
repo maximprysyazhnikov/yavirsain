@@ -1,13 +1,27 @@
 import { PRODUCTS, type CartItem, type FurnitureProduct } from './data/furniture';
 import { DEFAULT_SITE_CONTENT, type SiteContent } from './data/siteContent';
-import {
-  CustomOrderStatusValue,
-  OrderStatusValue,
-  ProductOverrideRecord,
-  lookupOrderStatus,
-  submitCustomOrderToBackendAndFirestore,
-  submitOrderToBackendAndFirestore,
-} from './firebase';
+
+export type OrderStatusValue =
+  | 'new'
+  | 'in_production'
+  | 'ready'
+  | 'shipped'
+  | 'completed'
+  | 'cancelled';
+
+export type CustomOrderStatusValue =
+  | 'new'
+  | 'quoted'
+  | 'in_production'
+  | 'completed'
+  | 'cancelled';
+
+export interface ProductOverrideRecord {
+  productId: string;
+  inStock: boolean;
+  basePrice: number;
+  leadTime: string;
+}
 
 export interface BackendOrderItem {
   productId: string;
@@ -143,18 +157,13 @@ export async function createOrder(params: {
     }),
   });
 
-  const created = await parseJsonOrThrow<{
+  return parseJsonOrThrow<{
     orderNumber: string;
     subtotal: number;
     deliveryFee: number;
     total: number;
     itemCount: number;
   }>(res, 'Не вдалося оформити замовлення.');
-
-  // Best-effort Firestore cloud backup
-  void submitOrderToBackendAndFirestore(params).catch(() => undefined);
-
-  return created;
 }
 
 export async function createCustomOrder(params: {
@@ -179,18 +188,13 @@ export async function createCustomOrder(params: {
     body: JSON.stringify(params),
   });
 
-  const created = await parseJsonOrThrow<{
+  return parseJsonOrThrow<{
     ticketNumber: string;
     estimateMin: number;
     estimateMax: number;
     furnitureType: string;
     woodSpecies: string;
   }>(res, 'Не вдалося зберегти заявку.');
-
-  // Best-effort Firestore cloud backup
-  void submitCustomOrderToBackendAndFirestore(params).catch(() => undefined);
-
-  return created;
 }
 
 export async function trackOrderStatus(rawNumber: string): Promise<PublicOrderStatusResponse | null> {
@@ -204,16 +208,6 @@ export async function trackOrderStatus(rawNumber: string): Promise<PublicOrderSt
     return (await res.json()) as PublicOrderStatusResponse;
   }
   if (res.status === 404) {
-    // Fallback check in Firestore
-    const fsStatus = await lookupOrderStatus(normalized).catch(() => null);
-    if (fsStatus) {
-      return {
-        orderNumber: fsStatus.orderNumber,
-        status: fsStatus.status,
-        itemCount: fsStatus.itemCount,
-        total: fsStatus.total,
-      };
-    }
     return null;
   }
   return parseJsonOrThrow<PublicOrderStatusResponse>(res, 'Помилка пошуку замовлення.');

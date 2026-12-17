@@ -24,6 +24,8 @@ import { DEFAULT_SITE_CONTENT, type SiteContent } from '../data/siteContent';
 import {
   BackendCustomOrder,
   BackendOrder,
+  CustomOrderStatusValue,
+  OrderStatusValue,
   apiAdminDeleteCustomOrder,
   apiAdminDeleteOrder,
   apiAdminGetCatalog,
@@ -38,7 +40,6 @@ import {
   loginAdmin,
   setupFirstAdmin,
 } from '../api';
-import { CustomOrderStatusValue, OrderStatusValue } from '../firebase';
 import { CatalogManagerTab } from './admin/CatalogManagerTab';
 import { SiteTextsTab } from './admin/SiteTextsTab';
 

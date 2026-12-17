@@ -1,8 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { CheckCircle2, Clock, Package, Search, Truck, X, XCircle } from 'lucide-react';
 import { formatUAH } from '../data/furniture';
-import { PublicOrderStatusResponse, trackOrderStatus } from '../api';
-import { OrderStatusValue } from '../firebase';
+import { OrderStatusValue, PublicOrderStatusResponse, trackOrderStatus } from '../api';
 
 interface OrderTrackingModalProps {
   isOpen: boolean;
