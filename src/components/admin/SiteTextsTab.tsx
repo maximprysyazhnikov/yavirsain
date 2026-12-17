@@ -630,7 +630,7 @@ export function SiteTextsTab({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-[#F0ECE4]">
-          <label className="block space-y-1 sm:col-span-3">
+          <label className="block space-y-1 sm:col-span-2">
             <span className="text-xs text-[#6B635B]">Адреса, графік роботи та пошта у футері</span>
             <input
               type="text"
@@ -645,15 +645,6 @@ export function SiteTextsTab({
               type="text"
               value={draft.footerTrackLabel}
               onChange={(e) => setField('footerTrackLabel', e.target.value)}
-              className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E4DFD6] rounded-md"
-            />
-          </label>
-          <label className="block space-y-1">
-            <span className="text-xs text-[#6B635B]">Посилання адмін-панелі у футері</span>
-            <input
-              type="text"
-              value={draft.footerAdminLabel}
-              onChange={(e) => setField('footerAdminLabel', e.target.value)}
               className="w-full px-3 py-2 text-sm bg-[#FAF8F5] border border-[#E4DFD6] rounded-md"
             />
           </label>

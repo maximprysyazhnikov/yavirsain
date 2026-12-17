@@ -24,6 +24,7 @@ import {
   type AdminRequest,
 } from './server/auth.ts';
 import {
+  clearTelegramSettings,
   deleteCatalogProduct,
   deleteCustomOrderById,
   deleteOrderById,
@@ -31,6 +32,7 @@ import {
   getEffectiveCatalog,
   getEffectiveSiteContent,
   getPublicOrderStatus,
+  getTelegramSettings,
   getUploadsDir,
   insertCustomOrder,
   insertOrder,
@@ -41,6 +43,7 @@ import {
   resetSiteContent,
   restoreAllBaseCatalogProducts,
   saveSiteContent,
+  saveTelegramSettings,
   updateCustomOrderStatusAndNote,
   updateOrderStatusAndNote,
   upsertCatalogProduct,
@@ -399,17 +402,60 @@ function verifyOrderItems(rawItems: unknown): {
   return { items: verifiedItems, itemCount, subtotal, deliveryFee, total };
 }
 
-async function sendTelegramWorkshopNotification(
-  kind: 'order' | 'custom',
-  referenceNumber: string,
-  summary: string
-): Promise<boolean> {
-  const botToken = process.env.TELEGRAM_BOT_TOKEN?.trim();
-  const chatId = process.env.TELEGRAM_CHAT_ID?.trim();
-  if (!botToken || !chatId) return false;
+const TELEGRAM_TOKEN_REGEX = /^[0-9]{5,16}:[A-Za-z0-9_-]{20,100}$/;
+const TELEGRAM_CHAT_ID_REGEX = /^(?:-?[0-9]{4,20}|@[a-zA-Z0-9_]{5,64})$/;
 
-  const prefix = kind === 'order' ? 'Нове замовлення' : 'Індивідуальний прорахунок';
-  const text = `${prefix} #${referenceNumber}\n${summary}`;
+function maskTelegramToken(token: string): string {
+  const trimmed = token.trim();
+  if (!trimmed) return '';
+  if (trimmed.length <= 12) return '••••••••';
+  return `${trimmed.slice(0, 6)}••••••${trimmed.slice(-4)}`;
+}
+
+function getEffectiveTelegramConfig(): {
+  botToken: string;
+  chatId: string;
+  enabled: boolean;
+  source: 'db' | 'env' | 'none';
+  updatedAt: string | null;
+} {
+  const stored = getTelegramSettings();
+  const envToken = process.env.TELEGRAM_BOT_TOKEN?.trim() || '';
+  const envChatId = process.env.TELEGRAM_CHAT_ID?.trim() || '';
+
+  if (stored) {
+    const botToken = stored.botToken || envToken;
+    const chatId = stored.chatId || envChatId;
+    const hasBoth = Boolean(botToken && chatId);
+    const source: 'db' | 'env' | 'none' =
+      stored.botToken || stored.chatId ? 'db' : hasBoth ? 'env' : 'none';
+    return {
+      botToken,
+      chatId,
+      enabled: stored.enabled,
+      source,
+      updatedAt: stored.updatedAt,
+    };
+  }
+
+  const hasEnv = Boolean(envToken && envChatId);
+  return {
+    botToken: envToken,
+    chatId: envChatId,
+    enabled: hasEnv,
+    source: hasEnv ? 'env' : 'none',
+    updatedAt: null,
+  };
+}
+
+async function sendTelegramMessageDirect(
+  botToken: string,
+  chatId: string,
+  text: string
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!TELEGRAM_TOKEN_REGEX.test(botToken) || !TELEGRAM_CHAT_ID_REGEX.test(chatId)) {
+    return { ok: false, error: 'Некоректний формат токена або Chat ID.' };
+  }
 
   try {
     const tgResponse = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
@@ -417,10 +463,37 @@ async function sendTelegramWorkshopNotification(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ chat_id: chatId, text }),
     });
-    return tgResponse.ok;
+    const payload = (await tgResponse.json().catch(() => ({}))) as {
+      ok?: boolean;
+      description?: string;
+    };
+    if (!tgResponse.ok || !payload.ok) {
+      return {
+        ok: false,
+        error: payload.description || `Помилка Telegram API (${tgResponse.status})`,
+      };
+    }
+    return { ok: true };
   } catch {
-    return false;
+    return { ok: false, error: 'Не вдалося зʼєднатися із сервером Telegram.' };
   }
+}
+
+async function sendTelegramWorkshopNotification(
+  kind: 'order' | 'custom',
+  referenceNumber: string,
+  summary: string
+): Promise<boolean> {
+  const cfg = getEffectiveTelegramConfig();
+  if (!cfg.enabled || !cfg.botToken || !cfg.chatId) return false;
+
+  const prefix =
+    kind === 'order'
+      ? `Нове замовлення #${referenceNumber}`
+      : `Індивідуальний прорахунок #${referenceNumber}`;
+  const text = `${prefix}\n\n${summary}`;
+  const result = await sendTelegramMessageDirect(cfg.botToken, cfg.chatId, text);
+  return result.ok;
 }
 
 function detectImageExtension(buf: Buffer, declaredMime: string): 'jpg' | 'png' | 'webp' | null {
@@ -604,10 +677,38 @@ async function startServer() {
 
     insertOrder(order);
 
+    const paymentLabel =
+      order.paymentMethod === 'cod'
+        ? 'Оплата при отриманні'
+        : order.paymentMethod === 'iban'
+          ? 'Рахунок IBAN'
+          : 'Передоплата 30%';
+    const itemsLines = order.items
+      .map(
+        (item, idx) =>
+          `${idx + 1}. ${item.productName} (${item.finishName}) × ${item.quantity} — ${item.lineTotal.toLocaleString('uk-UA')} ₴`
+      )
+      .join('\n');
+    const deliveryLabel =
+      order.deliveryFee === 0
+        ? 'Безкоштовно'
+        : `${order.deliveryFee.toLocaleString('uk-UA')} ₴`;
+
     void sendTelegramWorkshopNotification(
       'order',
       orderNumber,
-      `${order.customerName}, ${order.city} · ${order.itemCount} шт. · ${order.total.toLocaleString('uk-UA')} ₴`
+      [
+        `Клієнт: ${order.customerName}`,
+        `Телефон: ${order.phone}`,
+        `Місто: ${order.city}${order.address ? `, ${order.address}` : ''}`,
+        `Оплата: ${paymentLabel}`,
+        '',
+        'Товари:',
+        itemsLines,
+        '',
+        `Доставка: ${deliveryLabel}`,
+        `Разом: ${order.total.toLocaleString('uk-UA')} ₴`,
+      ].join('\n')
     );
 
     res.status(201).json({
@@ -747,7 +848,17 @@ async function startServer() {
     void sendTelegramWorkshopNotification(
       'custom',
       ticketNumber,
-      `${record.furnitureType} (${record.woodSpecies}, ${record.widthCm}×${record.depthCm}×${record.heightCm} см) · ${record.contactName}`
+      [
+        `Клієнт: ${record.contactName}`,
+        `Контакт: ${record.contactPhone}`,
+        `Виріб: ${record.furnitureType}`,
+        `Порода: ${record.woodSpecies}`,
+        `Габарити: ${record.widthCm} × ${record.depthCm} × ${record.heightCm} см`,
+        `Орієнтовний бюджет: ${record.estimateMin.toLocaleString('uk-UA')}–${record.estimateMax.toLocaleString('uk-UA')} ₴`,
+        record.notes ? `Коментар: ${record.notes}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n')
     );
 
     res.status(201).json({
@@ -1027,6 +1138,121 @@ async function startServer() {
   app.post('/api/admin/site-content/reset', requireAdminAuth, (_req, res) => {
     resetSiteContent();
     res.json({ siteContent: getEffectiveSiteContent() });
+  });
+
+  // Telegram Bot Settings (Admin-only; bot token is never returned raw)
+  app.get('/api/admin/telegram', requireAdminAuth, (_req, res) => {
+    const cfg = getEffectiveTelegramConfig();
+    res.json({
+      enabled: cfg.enabled,
+      hasBotToken: Boolean(cfg.botToken),
+      botTokenMasked: maskTelegramToken(cfg.botToken),
+      chatId: cfg.chatId,
+      source: cfg.source,
+      updatedAt: cfg.updatedAt,
+    });
+  });
+
+  app.put('/api/admin/telegram', requireAdminAuth, (req, res) => {
+    const { botToken, chatId, enabled } = req.body ?? {};
+    const current = getEffectiveTelegramConfig();
+
+    const nextToken =
+      typeof botToken === 'string' && botToken.trim().length > 0
+        ? botToken.trim()
+        : current.botToken;
+    const nextChatId = typeof chatId === 'string' ? chatId.trim() : '';
+    const nextEnabled = typeof enabled === 'boolean' ? enabled : true;
+
+    if (!nextToken) {
+      res.status(400).json({ error: 'Вкажіть токен Telegram-бота від @BotFather.' });
+      return;
+    }
+    if (!TELEGRAM_TOKEN_REGEX.test(nextToken)) {
+      res.status(400).json({
+        error: 'Некоректний формат токена бота (очікується вигляд 123456789:ABCdef...).',
+      });
+      return;
+    }
+    if (!nextChatId || !TELEGRAM_CHAT_ID_REGEX.test(nextChatId)) {
+      res.status(400).json({
+        error: 'Вкажіть коректний Chat ID (числовий ID користувача/групи або @username каналу).',
+      });
+      return;
+    }
+
+    saveTelegramSettings(nextToken, nextChatId, nextEnabled);
+    const updated = getEffectiveTelegramConfig();
+    res.json({
+      enabled: updated.enabled,
+      hasBotToken: Boolean(updated.botToken),
+      botTokenMasked: maskTelegramToken(updated.botToken),
+      chatId: updated.chatId,
+      source: updated.source,
+      updatedAt: updated.updatedAt,
+    });
+  });
+
+  app.delete('/api/admin/telegram', requireAdminAuth, (_req, res) => {
+    clearTelegramSettings();
+    const fallback = getEffectiveTelegramConfig();
+    res.json({
+      enabled: fallback.enabled,
+      hasBotToken: Boolean(fallback.botToken),
+      botTokenMasked: maskTelegramToken(fallback.botToken),
+      chatId: fallback.chatId,
+      source: fallback.source,
+      updatedAt: fallback.updatedAt,
+    });
+  });
+
+  app.post('/api/admin/telegram/test', requireAdminAuth, async (req, res) => {
+    const { botToken, chatId } = req.body ?? {};
+    const current = getEffectiveTelegramConfig();
+
+    const targetToken =
+      typeof botToken === 'string' && botToken.trim().length > 0
+        ? botToken.trim()
+        : current.botToken;
+    const targetChatId =
+      typeof chatId === 'string' && chatId.trim().length > 0
+        ? chatId.trim()
+        : current.chatId;
+
+    if (!targetToken || !targetChatId) {
+      res.status(400).json({
+        error: 'Спершу введіть токен бота та Chat ID користувача.',
+      });
+      return;
+    }
+    if (!TELEGRAM_TOKEN_REGEX.test(targetToken)) {
+      res.status(400).json({
+        error: 'Некоректний формат токена бота.',
+      });
+      return;
+    }
+    if (!TELEGRAM_CHAT_ID_REGEX.test(targetChatId)) {
+      res.status(400).json({
+        error: 'Некоректний формат Chat ID користувача.',
+      });
+      return;
+    }
+
+    const content = getEffectiveSiteContent();
+    const testResult = await sendTelegramMessageDirect(
+      targetToken,
+      targetChatId,
+      `Тестове сповіщення від майстерні «${content.brandName}».\nНові замовлення та заявки на індивідуальний прорахунок надходитимуть у цей чат.`
+    );
+
+    if (!testResult.ok) {
+      res.status(400).json({
+        error: `Telegram відхилив запит: ${testResult.error}. Переконайтесь, що токен правильний і ви натиснули /start у своєму боті.`,
+      });
+      return;
+    }
+
+    res.json({ ok: true });
   });
 
   // Catch-all for unknown /api routes

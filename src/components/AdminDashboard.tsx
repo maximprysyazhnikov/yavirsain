@@ -13,6 +13,7 @@ import {
   RefreshCw,
   Ruler,
   Search,
+  Send,
   ShoppingBag,
   Trash2,
   Truck,
@@ -26,12 +27,14 @@ import {
   BackendOrder,
   CustomOrderStatusValue,
   OrderStatusValue,
+  type TelegramSettingsResponse,
   apiAdminDeleteCustomOrder,
   apiAdminDeleteOrder,
   apiAdminGetCatalog,
   apiAdminGetCustomOrders,
   apiAdminGetOrders,
   apiAdminGetSiteContent,
+  apiAdminGetTelegramSettings,
   apiAdminUpdateCustomOrder,
   apiAdminUpdateOrder,
   changeAdminCredentials,
@@ -42,8 +45,9 @@ import {
 } from '../api';
 import { CatalogManagerTab } from './admin/CatalogManagerTab';
 import { SiteTextsTab } from './admin/SiteTextsTab';
+import { TelegramTab } from './admin/TelegramTab';
 
-type AdminTab = 'overview' | 'orders' | 'custom' | 'catalog' | 'texts' | 'security';
+type AdminTab = 'overview' | 'orders' | 'custom' | 'catalog' | 'texts' | 'telegram' | 'security';
 
 interface AdminDashboardProps {
   onStorefrontUpdated: () => void;
@@ -73,6 +77,7 @@ const TAB_ITEMS: { id: AdminTab; label: string; icon: typeof LayoutDashboard }[]
   { id: 'custom', label: 'Індивідуальні проєкти', icon: Ruler },
   { id: 'catalog', label: 'Товари та ціни', icon: Package },
   { id: 'texts', label: 'Тексти сайту', icon: FileText },
+  { id: 'telegram', label: 'Telegram-бот', icon: Send },
   { id: 'security', label: 'Логін і пароль', icon: KeyRound },
 ];
 
@@ -145,6 +150,14 @@ export function AdminDashboard({
   const [catalogProducts, setCatalogProducts] = useState<FurnitureProduct[]>([]);
   const [defaultProductIds, setDefaultProductIds] = useState<string[]>([]);
   const [siteContent, setSiteContent] = useState<SiteContent>(DEFAULT_SITE_CONTENT);
+  const [telegramSettings, setTelegramSettings] = useState<TelegramSettingsResponse>({
+    enabled: false,
+    hasBotToken: false,
+    botTokenMasked: '',
+    chatId: '',
+    source: 'none',
+    updatedAt: null,
+  });
 
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [selectedCustomId, setSelectedCustomId] = useState<string | null>(null);
@@ -185,12 +198,13 @@ export function AdminDashboard({
     setLoading(true);
     setError('');
     try {
-      const [me, ordList, custList, catData, contentData] = await Promise.all([
+      const [me, ordList, custList, catData, contentData, tgSettings] = await Promise.all([
         getAdminMe(token),
         apiAdminGetOrders(token),
         apiAdminGetCustomOrders(token),
         apiAdminGetCatalog(token),
         apiAdminGetSiteContent(token),
+        apiAdminGetTelegramSettings(token),
       ]);
       setAdminUsername(me.username);
       setEnvManaged(me.envManaged);
@@ -199,6 +213,7 @@ export function AdminDashboard({
       setCatalogProducts(catData.products);
       setDefaultProductIds(catData.defaultProductIds);
       setSiteContent(contentData);
+      setTelegramSettings(tgSettings);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Помилка завантаження даних.';
       setError(msg);
@@ -1413,7 +1428,18 @@ export function AdminDashboard({
             />
           )}
 
-          {/* TAB 6: LOGIN & PASSWORD */}
+          {/* TAB 6: TELEGRAM BOT SETTINGS */}
+          {activeTab === 'telegram' && (
+            <TelegramTab
+              token={adminToken}
+              initialSettings={telegramSettings}
+              onSettingsChanged={(next) => setTelegramSettings(next)}
+              onNotify={(msg) => setFeedback(msg)}
+              onError={(msg) => setError(msg)}
+            />
+          )}
+
+          {/* TAB 7: LOGIN & PASSWORD */}
           {activeTab === 'security' && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               <div className="lg:col-span-5 bg-white border border-[#E4DFD6] rounded-lg p-6 space-y-3">

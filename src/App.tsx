@@ -20,6 +20,14 @@ import { OrderTrackingModal } from './components/OrderTrackingModal';
 import { AdminDashboard } from './components/AdminDashboard';
 
 const CART_STORAGE_KEY = 'yavir_woodcraft_cart_v1';
+const ADMIN_PATH = '/admin';
+const ADMIN_HASH = '#adminewrq54123vcxv3451fasdfw';
+
+function isSecretAdminLocation(): boolean {
+  if (typeof window === 'undefined') return false;
+  const normalizedPath = window.location.pathname.replace(/\/+$/, '') || '/';
+  return normalizedPath === ADMIN_PATH && window.location.hash === ADMIN_HASH;
+}
 
 export default function App() {
   const [activeCategory, setActiveCategory] = useState<CategoryId>('all');
@@ -27,32 +35,26 @@ export default function App() {
   const [selectedProduct, setSelectedProduct] = useState<FurnitureProduct | null>(null);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [trackingOrderNum, setTrackingOrderNum] = useState<string | null>(null);
-  const [isAdminOpen, setIsAdminOpen] = useState(() =>
-    typeof window !== 'undefined' ? window.location.hash === '#admin' : false
-  );
+  const [isAdminOpen, setIsAdminOpen] = useState(() => isSecretAdminLocation());
   const [heroImgFailed, setHeroImgFailed] = useState(false);
   const [addedNotice, setAddedNotice] = useState<string | null>(null);
   const [liveProducts, setLiveProducts] = useState<FurnitureProduct[]>(PRODUCTS);
   const [siteContent, setSiteContent] = useState<SiteContent>(DEFAULT_SITE_CONTENT);
 
   useEffect(() => {
-    const onHashChange = () => {
-      setIsAdminOpen(window.location.hash === '#admin');
+    const syncAdminRoute = () => {
+      setIsAdminOpen(isSecretAdminLocation());
     };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
-  }, []);
-
-  const openAdmin = useCallback(() => {
-    window.location.hash = 'admin';
-    setIsAdminOpen(true);
-    window.scrollTo({ top: 0 });
+    window.addEventListener('hashchange', syncAdminRoute);
+    window.addEventListener('popstate', syncAdminRoute);
+    return () => {
+      window.removeEventListener('hashchange', syncAdminRoute);
+      window.removeEventListener('popstate', syncAdminRoute);
+    };
   }, []);
 
   const closeAdmin = useCallback(() => {
-    if (window.location.hash === '#admin') {
-      window.history.replaceState(null, '', window.location.pathname + window.location.search);
-    }
+    window.history.replaceState(null, '', '/');
     setIsAdminOpen(false);
   }, []);
 
@@ -409,13 +411,6 @@ export default function App() {
               className="hover:text-[#191816] transition-colors cursor-pointer"
             >
               {siteContent.footerTrackLabel}
-            </button>
-            <button
-              type="button"
-              onClick={openAdmin}
-              className="hover:text-[#191816] transition-colors cursor-pointer"
-            >
-              {siteContent.footerAdminLabel}
             </button>
           </div>
         </div>

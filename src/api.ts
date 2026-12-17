@@ -497,3 +497,72 @@ export async function apiAdminResetSiteContent(token: string): Promise<SiteConte
   );
   return data.siteContent;
 }
+
+// --- Telegram Bot Settings ---
+export interface TelegramSettingsResponse {
+  enabled: boolean;
+  hasBotToken: boolean;
+  botTokenMasked: string;
+  chatId: string;
+  source: 'db' | 'env' | 'none';
+  updatedAt: string | null;
+}
+
+export async function apiAdminGetTelegramSettings(
+  token: string
+): Promise<TelegramSettingsResponse> {
+  const res = await fetch('/api/admin/telegram', {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return parseJsonOrThrow<TelegramSettingsResponse>(
+    res,
+    'Не вдалося завантажити налаштування Telegram-бота.'
+  );
+}
+
+export async function apiAdminSaveTelegramSettings(
+  token: string,
+  payload: { botToken?: string; chatId: string; enabled: boolean }
+): Promise<TelegramSettingsResponse> {
+  const res = await fetch('/api/admin/telegram', {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  });
+  return parseJsonOrThrow<TelegramSettingsResponse>(
+    res,
+    'Не вдалося зберегти налаштування Telegram-бота.'
+  );
+}
+
+export async function apiAdminClearTelegramSettings(
+  token: string
+): Promise<TelegramSettingsResponse> {
+  const res = await fetch('/api/admin/telegram', {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return parseJsonOrThrow<TelegramSettingsResponse>(
+    res,
+    'Не вдалося очистити налаштування Telegram-бота.'
+  );
+}
+
+export async function apiAdminTestTelegramSettings(
+  token: string,
+  payload?: { botToken?: string; chatId?: string }
+): Promise<void> {
+  const res = await fetch('/api/admin/telegram/test', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload ?? {}),
+  });
+  await parseJsonOrThrow<{ ok: boolean }>(res, 'Не вдалося надіслати тестове повідомлення.');
+}
+

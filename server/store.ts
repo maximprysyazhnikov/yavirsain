@@ -84,6 +84,14 @@ db.exec(`
     content_json TEXT NOT NULL,
     updated_at TEXT NOT NULL
   );
+
+  CREATE TABLE IF NOT EXISTS telegram_settings (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    bot_token TEXT NOT NULL DEFAULT '',
+    chat_id TEXT NOT NULL DEFAULT '',
+    enabled INTEGER NOT NULL DEFAULT 1,
+    updated_at TEXT NOT NULL
+  );
 `);
 
 export interface StoredAdminCredentials {
@@ -507,3 +515,44 @@ export function saveSiteContent(content: SiteContent): void {
 export function resetSiteContent(): void {
   db.prepare('DELETE FROM site_content WHERE id = 1').run();
 }
+
+// --- Telegram Bot Settings ---
+export interface StoredTelegramSettings {
+  botToken: string;
+  chatId: string;
+  enabled: boolean;
+  updatedAt: string | null;
+}
+
+export function getTelegramSettings(): StoredTelegramSettings | null {
+  const row = db
+    .prepare('SELECT bot_token, chat_id, enabled, updated_at FROM telegram_settings WHERE id = 1')
+    .get() as
+    | { bot_token?: string; chat_id?: string; enabled?: number; updated_at?: string }
+    | undefined;
+  if (!row) return null;
+  return {
+    botToken: String(row.bot_token || ''),
+    chatId: String(row.chat_id || ''),
+    enabled: Number(row.enabled) === 1,
+    updatedAt: row.updated_at ? String(row.updated_at) : null,
+  };
+}
+
+export function saveTelegramSettings(botToken: string, chatId: string, enabled: boolean): void {
+  const now = new Date().toISOString();
+  db.prepare(`
+    INSERT INTO telegram_settings (id, bot_token, chat_id, enabled, updated_at)
+    VALUES (1, ?, ?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET
+      bot_token = excluded.bot_token,
+      chat_id = excluded.chat_id,
+      enabled = excluded.enabled,
+      updated_at = excluded.updated_at
+  `).run(botToken, chatId, enabled ? 1 : 0, now);
+}
+
+export function clearTelegramSettings(): void {
+  db.prepare('DELETE FROM telegram_settings WHERE id = 1').run();
+}
+
